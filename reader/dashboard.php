@@ -13,12 +13,13 @@ $userRole = $_SESSION['role'] ?? '';
 $userId = $_SESSION['user_id'];
 $userEmail = $_SESSION['email'] ?? '';
 
-$orders = []; $notifications = []; $unreadCount = 0; $wishlistItems = []; $cartTotal = ['count' => 0, 'total' => 0];
+$orders = []; $notifications = []; $unreadCount = 0; $wishlistItems = []; $cartTotal = ['count' => 0, 'total' => 0]; $cartItems = [];
 try { $orders = getUserOrders($userId, 5); } catch (Exception $e) { error_log('Orders: ' . $e->getMessage()); }
 try { $notifications = getUserNotifications($userId, 5); } catch (Exception $e) { error_log('Notifications: ' . $e->getMessage()); }
 try { $unreadCount = getUnreadNotificationCount($userId); } catch (Exception $e) { error_log('Unread: ' . $e->getMessage()); }
 try { $wishlistItems = getUserWishlist($userId); } catch (Exception $e) { error_log('Wishlist: ' . $e->getMessage()); }
 try { $cartTotal = getCartTotal($userId); } catch (Exception $e) { error_log('Cart: ' . $e->getMessage()); }
+try { $cartItems = getUserCart($userId); } catch (Exception $e) { error_log('CartItems: ' . $e->getMessage()); }
 $purchasedBooks = []; $purchaseCount = 0; $libraryBooks = []; $categories = [];
 try { $purchasedBooks = getUserPurchases($userId, 5); } catch (Exception $e) { error_log('Purchases: ' . $e->getMessage()); }
 try { $purchaseCount = getPurchaseCount($userId); } catch (Exception $e) { error_log('PurchaseCount: ' . $e->getMessage()); }
@@ -284,15 +285,52 @@ if (!in_array($section, $allowed)) $section = 'dashboard';
         <?php endif; ?>
         <?php elseif ($section === 'cart'): ?>
         <div class="dashboard-header"><h1>Cart</h1><p>Items in your shopping cart</p></div>
-        <div style="background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:25px;">
-            <?php if ($cartTotal['count'] > 0): ?>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:15px 0;">
-                <strong><?= $cartTotal['count'] ?> item(s) in cart</strong>
-                <strong style="color:var(--green-dark);font-size:1.2rem;">₦ <?= number_format($cartTotal['total'], 2) ?></strong>
+        <?php if ($cartItems): ?>
+        <div style="background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:25px;margin-bottom:20px;">
+            <div style="display:flex;flex-direction:column;gap:15px;">
+                <?php foreach ($cartItems as $item):
+                    $price = $item['discount_price'] > 0 ? $item['discount_price'] : $item['price'];
+                    $subtotal = $price * $item['quantity'];
+                ?>
+                <div style="display:flex;gap:15px;align-items:center;padding:15px;background:var(--bg);border-radius:var(--radius-sm);">
+                    <div style="width:60px;height:80px;background:var(--white);border-radius:6px;overflow:hidden;flex-shrink:0;">
+                        <?php if ($item['cover_image']): ?>
+                        <img src="/egpbooks/<?= htmlspecialchars($item['cover_image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;">
+                        <?php else: ?>
+                        <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:var(--text-light);">📖</div>
+                        <?php endif; ?>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <strong style="font-size:.9rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= htmlspecialchars($item['title']) ?></strong>
+                        <span style="font-size:.78rem;color:var(--text-light);display:block;"><?= htmlspecialchars($item['author']) ?></span>
+                        <span style="font-size:.78rem;color:var(--text-light);display:block;">Qty: <?= $item['quantity'] ?></span>
+                        <?php if (!empty($item['affiliate_ref'])): ?>
+                        <span style="display:inline-block;margin-top:3px;font-size:.7rem;background:rgba(255,215,0,.2);color:#b8860b;padding:2px 8px;border-radius:10px;font-weight:600;">🔗 Affiliate</span>
+                        <?php else: ?>
+                        <span style="display:inline-block;margin-top:3px;font-size:.7rem;background:rgba(34,139,34,.1);color:var(--green-dark);padding:2px 8px;border-radius:10px;font-weight:600;">🛒 Direct</span>
+                        <?php endif; ?>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                        <strong style="color:var(--green-dark);font-size:1rem;display:block;">₦ <?= number_format($subtotal, 2) ?></strong>
+                        <span style="font-size:.72rem;color:var(--text-light);">₦ <?= number_format($price, 2) ?> ea</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline" style="border-color:#e74c3c;color:#e74c3c;flex-shrink:0;" onclick="removeCartItem(<?= $item['book_id'] ?>, this)">✕</button>
+                </div>
+                <?php endforeach; ?>
             </div>
-            <a href="/egpbooks/pages/cart.php" class="btn btn-primary">View Cart →</a>
-            <?php else: ?><p style="color:var(--text-light);">Your cart is empty. <a href="/egpbooks/pages/books.php" class="btn btn-sm btn-primary" style="margin-top:10px;">Browse Books</a></p><?php endif; ?>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:20px;margin-top:20px;border-top:2px solid var(--border);">
+                <strong style="font-size:1rem;">Total: <span style="color:var(--green-dark);font-size:1.3rem;">₦ <?= number_format($cartTotal['total'], 2) ?></span></strong>
+                <a href="/egpbooks/pages/checkout.php" class="btn btn-primary btn-lg">Proceed to Checkout →</a>
+            </div>
         </div>
+        <?php else: ?>
+        <div style="background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:40px;text-align:center;">
+            <span style="font-size:3rem;display:block;margin-bottom:10px;">🛒</span>
+            <h3 style="margin-bottom:8px;">Your cart is empty</h3>
+            <p style="color:var(--text-light);margin-bottom:20px;">Browse books and add items to your cart.</p>
+            <a href="/egpbooks/pages/books.php" class="btn btn-primary">Browse Books</a>
+        </div>
+        <?php endif; ?>
         <?php elseif ($section === 'wishlist'): ?>
         <div class="dashboard-header"><h1>Wishlist</h1><p>Books you've saved for later</p></div>
         <div style="background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:25px;">
@@ -1024,6 +1062,23 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', function()
     .catch(e => { hideLoading(); showToast(e.message, 'error'); });
     pendingDeleteRole = null;
 });
+function removeCartItem(bookId, btn) {
+    showLoading('Removing...');
+    fetch('/egpbooks/api/cart.php', { method:'POST', body:new URLSearchParams({ action:'remove', book_id:bookId }) })
+    .then(r => r.json())
+    .then(d => {
+        hideLoading();
+        if (d.success) {
+            showToast('Item removed', 'success');
+            btn.closest('div[style*="display:flex"]').remove();
+            if (!document.querySelector('#cartItemsList .btn-outline')) location.reload();
+            location.reload();
+        } else {
+            showToast(d.message || 'Failed', 'error');
+        }
+    })
+    .catch(e => { hideLoading(); showToast(e.message, 'error'); });
+}
 </script>
 <script src="/egpbooks/assets/js/main.js"></script>
 <script src="/egpbooks/assets/js/ajax.js"></script>
