@@ -1,0 +1,280 @@
+<?php
+$pageTitle = 'Home';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/functions.php';
+session_start();
+$isLoggedIn = isset($_SESSION['user_id']);
+$userName = $_SESSION['full_name'] ?? '';
+$userRole = $_SESSION['role'] ?? '';
+
+$featuredBooks = getFeaturedBooks(8);
+$categories = getCategories();
+$publishers = getPublishers(6);
+$latestBooks = getLatestBooks(8);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="EGPBooks - Egypt's Premier Online Bookstore. Discover thousands of books across all genres. Shop fiction, non-fiction, academic, and children's books online.">
+    <meta name="keywords" content="books, bookstore, Egypt, online books, reading, education, publish">
+    <meta property="og:title" content="EGPBooks - Egypt's Premier Online Bookstore">
+    <meta property="og:description" content="Discover your next great read. Thousands of books at your fingertips.">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>EGPBooks - Egypt's Premier Online Bookstore</title>
+    <link rel="stylesheet" href="/egpbooks/assets/css/style.css">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="container">
+        <a href="/EGPBooks/index.html" class="nav-brand"><span class="brand-icon">📚</span> EGP<span>Books</span></a>
+        <button class="nav-toggle" aria-label="Toggle navigation"><span></span><span></span><span></span></button>
+        <div class="nav-links">
+            <a href="/egpbooks/index.html" class="active">Home</a>
+            <a href="/egpbooks/pages/books.php">Books</a>
+            <a href="/egpbooks/pages/books.php?category=fiction">Categories</a>
+            <a href="#publishers">Publishers</a>
+            <a href="/egpbooks/pages/cart.php">Cart 🛒</a>
+            <?php if ($isLoggedIn): ?>
+                <?php
+                $dashMap = ['reader' => '/egpbooks/reader/dashboard.php', 'publisher' => '/egpbooks/publisher/dashboard.php', 'affiliate' => '/egpbooks/affiliate/dashboard.php'];
+                $dashUrl = $dashMap[$userRole] ?? '/egpbooks/reader/dashboard.php';
+                ?>
+                <a href="<?= $dashUrl ?>">Dashboard</a>
+                <a href="<?= $dashUrl ?>" class="nav-cta"><?= htmlspecialchars($userName) ?></a>
+            <?php else: ?>
+                <a href="/egpbooks/pages/login.php">Login</a>
+                <a href="/egpbooks/pages/register.php" class="nav-cta">Get Started</a>
+            <?php endif; ?>
+        </div>
+    </div>
+</nav>
+
+<section class="hero">
+    <div class="container">
+        <div class="hero-content">
+            <h1>Discover Your Next <span class="highlight">Great Read</span></h1>
+            <p>Egypt's premier online bookstore with thousands of titles across fiction, non-fiction, academic, and children's books. Read, learn, and grow with EGPBooks.</p>
+            <div class="hero-buttons">
+                <a href="/egpbooks/pages/books.php" class="btn btn-primary btn-lg">Browse Books</a>
+                <a href="/egpbooks/pages/register.php" class="btn btn-outline btn-lg" style="border-color:var(--gold);color:var(--gold);">Join Now</a>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat"><h3>10K+</h3><p>Books Available</p></div>
+                <div class="hero-stat"><h3>5K+</h3><p>Happy Readers</p></div>
+                <div class="hero-stat"><h3>200+</h3><p>Publishers</p></div>
+                <div class="hero-stat"><h3>50+</h3><p>Categories</p></div>
+            </div>
+        </div>
+        <div class="hero-image">
+            <div class="floating-books">
+                <div style="position:absolute;top:20px;left:20px;width:200px;height:280px;background:linear-gradient(135deg,var(--gold),var(--orange));border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:4rem;box-shadow:var(--shadow-hover);animation:float 6s ease-in-out infinite;">📖</div>
+                <div style="position:absolute;top:100px;right:0;width:160px;height:230px;background:linear-gradient(135deg,var(--green),var(--green-dark));border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:3rem;box-shadow:var(--shadow-hover);animation:float 6s ease-in-out infinite;animation-delay:1.5s;">📕</div>
+                <div style="position:absolute;bottom:0;left:80px;width:140px;height:200px;background:linear-gradient(135deg,var(--green-light),var(--green));border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:2.5rem;box-shadow:var(--shadow-hover);animation:float 6s ease-in-out infinite;animation-delay:3s;">📘</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="featured">
+    <div class="container">
+        <div class="section-header">
+            <h2>Featured <span>Books</span></h2>
+            <p>Handpicked selections for discerning readers</p>
+            <div class="section-line"></div>
+        </div>
+        <div class="books-grid" id="featuredBooks">
+            <?php if ($featuredBooks): ?>
+                <?php foreach ($featuredBooks as $book): ?>
+                    <div class="book-card">
+                        <div class="book-image">
+                            <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f0f0,#e0e0e0);font-size:3rem;">📚</div>
+                            <span class="book-badge featured">Featured</span>
+                            <button class="book-wishlist" onclick="toggleWishlist(<?= $book['id'] ?>, this)">♡</button>
+                        </div>
+                        <div class="book-info">
+                            <div class="book-category"><?= htmlspecialchars(explode(',', $book['category_names'] ?? 'General')[0]) ?></div>
+                            <h3 class="book-title"><?= htmlspecialchars($book['title']) ?></h3>
+                            <p class="book-author">by <?= htmlspecialchars($book['author']) ?></p>
+                            <div class="book-rating">
+                                <span class="stars"><?= str_repeat('★', min(5, max(0, round($book['avg_rating'])))) . str_repeat('☆', 5 - min(5, max(0, round($book['avg_rating'])))) ?></span>
+                                <span>(<?= $book['review_count'] ?>)</span>
+                            </div>
+                            <div class="book-price">
+                                <span class="current">₦ <?= number_format($book['discount_price'] ?? $book['price'], 2) ?></span>
+                                <?php if ($book['discount_price']): ?><span class="original">₦ <?= number_format($book['price'], 2) ?></span><?php endif; ?>
+                            </div>
+                            <div class="book-actions">
+                                <a href="/egpbooks/pages/book-details.php?slug=<?= $book['slug'] ?>" class="btn btn-outline btn-sm">Details</a>
+                                <button onclick="addToCart(<?= $book['id'] ?>)" class="btn btn-primary btn-sm">Add to Cart</button>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <?php for ($i = 1; $i <= 8; $i++): ?>
+                    <div class="book-card">
+                        <div class="book-image"><div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f0f0,#e0e0e0);font-size:3rem;">📚</div><span class="book-badge featured">Featured</span><button class="book-wishlist">♡</button></div>
+                        <div class="book-info">
+                            <div class="book-category">Fiction</div>
+                            <h3 class="book-title">The Egyptian Legacy</h3>
+                            <p class="book-author">by Omar Hassan</p>
+                            <div class="book-rating"><span class="stars">★★★★★</span><span>(128)</span></div>
+                            <div class="book-price"><span class="current">₦ 185.00</span><span class="original">₦ 250.00</span></div>
+                            <div class="book-actions"><a href="/egpbooks/pages/book-details.php?slug=sample-book" class="btn btn-outline btn-sm">Details</a><button onclick="addToCart(<?= $i ?>)" class="btn btn-primary btn-sm">Add to Cart</button></div>
+                        </div>
+                    </div>
+                <?php endfor; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="categories">
+    <div class="container">
+        <div class="section-header">
+            <h2>Browse by <span>Category</span></h2>
+            <p>Find the perfect book in your favorite genre</p>
+            <div class="section-line"></div>
+        </div>
+        <div class="categories-grid">
+            <?php if ($categories): ?>
+                <?php foreach ($categories as $cat): ?>
+                    <a href="/egpbooks/pages/books.php?category=<?= $cat['slug'] ?>" class="category-card">
+                        <span class="category-icon"><?php $icons=['book'=>'📖','book-open'=>'📖','flask'=>'🔬','briefcase'=>'💼','graduation-cap'=>'🎓','child'=>'👶','heart'=>'❤️','palette'=>'🎨']; echo $icons[$cat['icon']]??'📚'; ?></span>
+                        <h3><?= htmlspecialchars($cat['name']) ?></h3>
+                        <p><?= htmlspecialchars($cat['description']) ?></p>
+                    </a>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <?php $defaultCats = [['📖','Fiction','Novels and stories'],['📖','Non-Fiction','Biographies and essays'],['🔬','Science & Tech','STEM books'],['💼','Business','Finance and economics'],['🎓','Education','Textbooks and guides'],['👶','Children','Books for all ages'],['❤️','Health & Wellness','Self-improvement'],['🎨','Arts','Art and photography']]; foreach ($defaultCats as $cat): ?>
+                    <a href="/egpbooks/pages/books.php" class="category-card"><span class="category-icon"><?= $cat[0] ?></span><h3><?= $cat[1] ?></h3><p><?= $cat[2] ?></p></a>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="background:var(--white);">
+    <div class="container">
+        <div class="section-header"><h2>New <span>Arrivals</span></h2><p>Fresh titles added just for you</p><div class="section-line"></div></div>
+        <div class="books-grid" id="latestBooks">
+            <?php if ($latestBooks): ?>
+                <?php foreach ($latestBooks as $book): ?>
+                    <div class="book-card">
+                        <div class="book-image">
+                            <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f0f0,#e0e0e0);font-size:3rem;">📖</div>
+                            <?php if ($book['discount_price']): ?><span class="book-badge discount">-<?= round((1 - $book['discount_price']/$book['price'])*100) ?>%</span><?php endif; ?>
+                            <button class="book-wishlist" onclick="toggleWishlist(<?= $book['id'] ?>, this)">♡</button>
+                        </div>
+                        <div class="book-info">
+                            <div class="book-category"><?= htmlspecialchars(explode(',', $book['category_names'] ?? 'General')[0]) ?></div>
+                            <h3 class="book-title"><?= htmlspecialchars($book['title']) ?></h3>
+                            <p class="book-author">by <?= htmlspecialchars($book['author']) ?></p>
+                            <div class="book-rating"><span class="stars"><?= str_repeat('★', min(5, max(0, round($book['avg_rating'])))) . str_repeat('☆', 5 - min(5, max(0, round($book['avg_rating'])))) ?></span><span>(<?= $book['review_count'] ?>)</span></div>
+                            <div class="book-price"><span class="current">₦ <?= number_format($book['discount_price'] ?? $book['price'], 2) ?></span><?php if ($book['discount_price']): ?><span class="original">₦ <?= number_format($book['price'], 2) ?></span><?php endif; ?></div>
+                            <div class="book-actions"><a href="/egpbooks/pages/book-details.php?slug=<?= $book['slug'] ?>" class="btn btn-outline btn-sm">Details</a><button onclick="addToCart(<?= $book['id'] ?>)" class="btn btn-primary btn-sm">Add to Cart</button></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <?php for ($i = 1; $i <= 4; $i++): ?>
+                    <div class="book-card"><div class="book-image"><div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f0f0,#e0e0e0);font-size:3rem;">📖</div><span class="book-badge discount">-25%</span><button class="book-wishlist">♡</button></div><div class="book-info"><div class="book-category">Non-Fiction</div><h3 class="book-title">The Art of Learning</h3><p class="book-author">by Dr. Sarah Ahmed</p><div class="book-rating"><span class="stars">★★★★☆</span><span>(89)</span></div><div class="book-price"><span class="current">₦ 150.00</span><span class="original">₦ 200.00</span></div><div class="book-actions"><a href="/egpbooks/pages/book-details.php?slug=sample" class="btn btn-outline btn-sm">Details</a><button onclick="addToCart(<?= $i + 8 ?>)" class="btn btn-primary btn-sm">Add to Cart</button></div></div></div>
+                <?php endfor; ?>
+            <?php endif; ?>
+        </div>
+        <div style="text-align:center;margin-top:40px;"><a href="/egpbooks/pages/books.php" class="btn btn-secondary btn-lg">View All Books</a></div>
+    </div>
+</section>
+
+<section class="section" id="publishers">
+    <div class="container">
+        <div class="section-header"><h2>Our <span>Publishers</span></h2><p>Trusted publishing partners bringing quality books to readers</p><div class="section-line"></div></div>
+        <div class="publishers-grid">
+            <?php if ($publishers): ?>
+                <?php foreach ($publishers as $pub): ?>
+                    <div class="publisher-card"><div class="publisher-logo"><?= strtoupper(substr($pub['name'], 0, 2)) ?></div><div class="publisher-info"><h3><?= htmlspecialchars($pub['name']) ?></h3><p><?= htmlspecialchars($pub['description'] ?? 'Quality publisher') ?></p><?php if ($pub['is_verified']): ?><span class="publisher-badge">✓ Verified Publisher</span><?php endif; ?><small style="color:var(--text-light)"><?= $pub['book_count'] ?> books</small></div></div>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <?php $defaultPubs = [['NP','Nile Publishing House','Egypt\'s leading academic publisher since 1980',true,150],['PP','Pyramid Press','Quality fiction and non-fiction publications',true,200],['DB','Delta Books','Educational resources for all ages',true,120],['OP','Oasis Publications','Cultural and artistic books',false,80],['HP','Horizon Publishers','Science and technology focused',false,95],['AP','Alexandria Press','Historical and literary works',true,110]]; foreach ($defaultPubs as $pub): ?>
+                    <div class="publisher-card"><div class="publisher-logo"><?= $pub[0] ?></div><div class="publisher-info"><h3><?= $pub[1] ?></h3><p><?= $pub[2] ?></p><?php if ($pub[3]): ?><span class="publisher-badge">✓ Verified Publisher</span><?php endif; ?><small style="color:var(--text-light)"><?= $pub[4] ?> books</small></div></div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="background:var(--white);">
+    <div class="container">
+        <div class="section-header"><h2>Your <span>Dashboard</span></h2><p>Choose your role and manage everything in one place</p><div class="section-line"></div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:25px;">
+            <a href="/egpbooks/reader/dashboard.php" style="text-decoration:none;color:inherit;display:block;">
+                <div style="background:var(--bg);border-radius:var(--radius);padding:35px 25px;text-align:center;transition:.3s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--gold)';this.style.transform='translateY(-4px)';this.style.boxShadow='var(--shadow-lg)'" onmouseout="this.style.borderColor='transparent';this.style.transform='';this.style.boxShadow=''">
+                    <div style="font-size:3rem;margin-bottom:15px;">📖</div>
+                    <h3 style="font-size:1.2rem;font-weight:700;margin-bottom:8px;">Reader Dashboard</h3>
+                    <p style="color:var(--text-light);font-size:.9rem;line-height:1.6;">Browse books, manage your cart and wishlist, track orders, and build your personal library.</p>
+                    <span class="btn btn-primary btn-sm" style="margin-top:15px;display:inline-block;">Open Dashboard →</span>
+                </div>
+            </a>
+            <a href="/egpbooks/publisher/dashboard.php" style="text-decoration:none;color:inherit;display:block;">
+                <div style="background:var(--bg);border-radius:var(--radius);padding:35px 25px;text-align:center;transition:.3s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--gold)';this.style.transform='translateY(-4px)';this.style.boxShadow='var(--shadow-lg)'" onmouseout="this.style.borderColor='transparent';this.style.transform='';this.style.boxShadow=''">
+                    <div style="font-size:3rem;margin-bottom:15px;">📚</div>
+                    <h3 style="font-size:1.2rem;font-weight:700;margin-bottom:8px;">Publisher Dashboard</h3>
+                    <p style="color:var(--text-light);font-size:.9rem;line-height:1.6;">Publish and sell books, manage your store, track sales, and access powerful analytics.</p>
+                    <span class="btn btn-primary btn-sm" style="margin-top:15px;display:inline-block;">Open Dashboard →</span>
+                </div>
+            </a>
+            <a href="/egpbooks/affiliate/dashboard.php" style="text-decoration:none;color:inherit;display:block;">
+                <div style="background:var(--bg);border-radius:var(--radius);padding:35px 25px;text-align:center;transition:.3s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--gold)';this.style.transform='translateY(-4px)';this.style.boxShadow='var(--shadow-lg)'" onmouseout="this.style.borderColor='transparent';this.style.transform='';this.style.boxShadow=''">
+                    <div style="font-size:3rem;margin-bottom:15px;">🔗</div>
+                    <h3 style="font-size:1.2rem;font-weight:700;margin-bottom:8px;">Affiliate Dashboard</h3>
+                    <p style="color:var(--text-light);font-size:.9rem;line-height:1.6;">Earn commissions by referring readers and publishers. Track referrals and manage payouts.</p>
+                    <span class="btn btn-primary btn-sm" style="margin-top:15px;display:inline-block;">Open Dashboard →</span>
+                </div>
+            </a>
+        </div>
+        <?php if (!$isLoggedIn): ?>
+        <div style="text-align:center;margin-top:30px;">
+            <p style="color:var(--text-light);">Don't have an account? <a href="/egpbooks/pages/register.php" style="color:var(--gold);font-weight:700;">Get Started Free</a></p>
+        </div>
+        <?php endif; ?>
+    </div>
+</section>
+
+<section class="section testimonials">
+    <div class="container">
+        <div class="section-header"><h2>What Our <span style="color:var(--gold);">Readers Say</span></h2><p>Join thousands of satisfied readers across Egypt</p><div class="section-line"></div></div>
+        <div class="testimonials-grid">
+            <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><p>"EGPBooks has completely transformed my reading habits. The selection is incredible and delivery is always on time. Highly recommended!"</p><div class="testimonial-author"><div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--orange));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;color:var(--dark);">AY</div><div><h4>Ahmed Youssef</h4><span>Avid Reader, Cairo</span></div></div></div>
+            <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><p>"As a publisher, EGPBooks has been an amazing platform to reach readers across Egypt. Their support team is fantastic and the dashboard is very intuitive."</p><div class="testimonial-author"><div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--green-dark));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;color:white;">NE</div><div><h4>Nadia El-Sayed</h4><span>Publisher, Delta Books</span></div></div></div>
+            <div class="testimonial-card"><div class="testimonial-stars">★★★★☆</div><p>"The affiliate program is excellent! I earn passive income by sharing books I love. Great platform for book lovers who want to earn extra."</p><div class="testimonial-author"><div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;color:white;">KM</div><div><h4>Karim Mostafa</h4><span>Affiliate, Alexandria</span></div></div></div>
+        </div>
+    </div>
+</section>
+
+<section class="section newsletter">
+    <div class="container">
+        <div class="newsletter-content"><h2>Stay Updated with New Releases</h2><p>Subscribe to our newsletter and get 10% off your first purchase!</p><form class="newsletter-form" onsubmit="return newsletterSignup(this)"><input type="email" placeholder="Enter your email address" required aria-label="Email for newsletter"><button type="submit" class="btn btn-lg">Subscribe</button></form></div>
+    </div>
+</section>
+
+<footer class="footer">
+    <div class="container">
+        <div class="footer-grid">
+            <div class="footer-brand"><h3>📚 EGPBooks</h3><p>Egypt's premier online bookstore connecting readers with the best books across all genres. We promote literacy, education, and a love for reading throughout Egypt and beyond.</p><div class="footer-social"><a href="#" aria-label="Facebook">📘</a><a href="#" aria-label="Twitter">🐦</a><a href="#" aria-label="Instagram">📸</a><a href="#" aria-label="LinkedIn">💼</a><a href="#" aria-label="YouTube">▶️</a></div></div>
+            <div><h4>Quick Links</h4><ul class="footer-links"><li><a href="/egpbooks/index.html">Home</a></li><li><a href="/egpbooks/pages/books.php">All Books</a></li><li><a href="/egpbooks/pages/books.php?category=best-sellers">Best Sellers</a></li><li><a href="/egpbooks/pages/books.php?category=new-arrivals">New Arrivals</a></li><li><a href="/egpbooks/pages/register.php">Join as Publisher</a></li><li><a href="/egpbooks/pages/register.php">Affiliate Program</a></li></ul></div>
+            <div><h4>Categories</h4><ul class="footer-links"><li><a href="/egpbooks/pages/books.php?category=fiction">Fiction</a></li><li><a href="/egpbooks/pages/books.php?category=non-fiction">Non-Fiction</a></li><li><a href="/egpbooks/pages/books.php?category=science-technology">Science & Tech</a></li><li><a href="/egpbooks/pages/books.php?category=education-reference">Education</a></li><li><a href="/egpbooks/pages/books.php?category=children">Children's Books</a></li><li><a href="/egpbooks/pages/books.php?category=health-wellness">Health & Wellness</a></li></ul></div>
+            <div><h4>Support</h4><ul class="footer-links"><li><a href="#">Help Center</a></li><li><a href="#">Shipping Info</a></li><li><a href="#">Returns Policy</a></li><li><a href="#">Privacy Policy</a></li><li><a href="#">Terms of Service</a></li><li><a href="#">Contact Us</a></li></ul></div>
+        </div>
+        <div class="footer-bottom"><span>&copy; <?= date('Y') ?> EGPBooks. All rights reserved. Made with ❤️ in Egypt.</span><div class="payment-icons"><span>💳</span><span>🏦</span><span>📱</span><span>💵</span></div></div>
+    </div>
+</footer>
+<script src="/egpbooks/assets/js/main.js" defer></script>
+<script src="/egpbooks/assets/js/ajax.js" defer></script>
+<script src="/egpbooks/assets/js/auth.js" defer></script>
+</body>
+</html>

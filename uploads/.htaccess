@@ -1,0 +1,7 @@
+Options -Indexes
+Order deny,allow
+Deny from all
+<FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|mp3|wav|ogg|aac|flac|mp4|mov|avi|mkv|webm|pdf|epub|mobi|docx|txt)$">
+    Order allow,deny
+    Allow from all
+</FilesMatch>

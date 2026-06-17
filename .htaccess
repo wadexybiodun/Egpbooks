@@ -1,0 +1,48 @@
+RewriteEngine On
+php_value upload_max_filesize 128M
+php_value post_max_size 130M
+php_value max_execution_time 300
+php_value max_input_time 300
+
+# HTTPS redirect MUST come before any rewrites to preserve the original pretty URL
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
+
+RewriteRule ^book/([a-zA-Z0-9-]+)$ pages/book-details.php?slug=$1 [L,QSA]
+RewriteRule ^category/([a-zA-Z0-9-]+)$ pages/books.php?category=$1 [L,QSA]
+
+# Publisher/Book slug rewrite: /publisher-slug/book-slug -> /pages/store.php?slug=publisher-slug&book_slug=book-slug
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !^/(assets|uploads|api|pages|includes|config|reader|publisher|affiliate|index|switch-account|admin|book)(/|$)
+RewriteRule ^([a-zA-Z0-9_-]+)/([a-zA-Z0-9_-]+)/?$ pages/store.php?slug=$1&book_slug=$2 [L,QSA]
+
+# Store slug rewrite: /abiodun -> /pages/store.php?slug=abiodun
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !^/(assets|uploads|api|pages|includes|config|reader|publisher|affiliate|index|switch-account|admin|book)(/|$)
+RewriteRule ^([a-zA-Z0-9_-]+)/?$ pages/store.php?slug=$1 [L,QSA]
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json text/plain
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpg "access plus 1 year"
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+</IfModule>
+Options -Indexes
+<FilesMatch "\.(sql|md|env)$">
+    Require all denied
+</FilesMatch>
+ErrorDocument 404 /pages/404.html
+ErrorDocument 403 /pages/403.html

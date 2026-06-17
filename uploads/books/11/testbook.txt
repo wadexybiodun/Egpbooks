@@ -1,0 +1,454 @@
+
+
+
+Claim offer
+
+Here is your FULL working api/cart/add-combo.php with the same rule you requested:
+
+✅ If combo already exists AND quantity ≥ 1 → “Item already added to cart”
+✅ Supports logged-in + guest users
+✅ Safe JSON handling
+✅ No duplicates
+✅ Uses combo_id correctly
+
+✅ FULL api/cart/add-combo.php
+<?php
+session_start();
+header('Content-Type: application/json');
+
+require_once 'db.php';
+
+try {
+
+    // =========================
+    // READ INPUT (JSON / POST)
+    // =========================
+    $rawInput = file_get_contents('php://input');
+    $input = json_decode($rawInput, true);
+
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        $input = $_POST;
+    }
+
+    if (empty($input)) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'No data received'
+        ]);
+        exit;
+    }
+
+    // =========================
+    // CSRF CHECK
+    // =========================
+    if (
+        empty($_SESSION['csrf_token']) ||
+        empty($input['csrf_token']) ||
+        !hash_equals($_SESSION['csrf_token'], $input['csrf_token'])
+    ) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid CSRF token'
+        ]);
+        exit;
+    }
+
+    // =========================
+    // INPUT VALUES
+    // =========================
+    $userId = $_SESSION['user_id'] ?? null;
+    $comboId = (int)($input['combo_id'] ?? 0);
+    $quantity = max(1, (int)($input['quantity'] ?? 1));
+
+    if ($comboId <= 0) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid combo ID'
+        ]);
+        exit;
+    }
+
+    $sessionId = session_id();
+
+    // =========================
+    // CHECK EXISTING COMBO
+    // =========================
+    if ($userId) {
+
+        $stmt = $pdo->prepare("
+            SELECT id, quantity
+            FROM cart
+            WHERE user_id = ?
+            AND combo_id = ?
+            AND product_id IS NULL
+            LIMIT 1
+        ");
+
+        $stmt->execute([$userId, $comboId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    } else {
+
+        $stmt = $pdo->prepare("
+            SELECT id, quantity
+            FROM cart
+            WHERE session_id = ?
+            AND combo_id = ?
+            AND product_id IS NULL
+            LIMIT 1
+        ");
+
+        $stmt->execute([$sessionId, $comboId]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // =========================
+    // RULE: ALREADY IN CART
+    // =========================
+    if ($existing && $existing['quantity'] >= 1) {
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'Item already added to cart'
+        ]);
+        exit;
+    }
+
+    // =========================
+    // INSERT OR UPDATE
+    // =========================
+    if ($existing) {
+
+        $update = $pdo->prepare("
+            UPDATE cart
+            SET quantity = quantity + ?,
+                updated_at = NOW()
+            WHERE id = ?
+        ");
+
+        $update->execute([$quantity, $existing['id']]);
+
+    } else {
+
+        $insert = $pdo->prepare("
+            INSERT INTO cart (user_id, session_id, product_id, combo_id, quantity, created_at, updated_at)
+            VALUES (?, ?, NULL, ?, ?, NOW(), NOW())
+        ");
+
+        $insert->execute([
+            $userId,
+            $sessionId,
+            $comboId,
+            $quantity
+        ]);
+    }
+
+    // =========================
+    // SUCCESS RESPONSE
+    // =========================
+    echo json_encode([
+        'success' => true,
+        'message' => 'Combo added to cart'
+    ]);
+
+} catch (PDOException $e) {
+
+    error_log("Combo cart error: " . $e->getMessage());
+
+    echo json_encode([
+        'success' => false,
+        'message' => 'Database error',
+        'error' => $e->getMessage()
+    ]);
+
+} catch (Exception $e) {
+
+    error_log("Combo cart error: " . $e->getMessage());
+
+    echo json_encode([
+        'success' => false,
+        'message' => 'Unexpected error'
+    ]);
+}
+?>
+⚡ WHAT THIS DOES
+✔ First time add combo
+→ Inserts it
+
+✔ If combo already exists (qty ≥ 1)
+→ Returns:
+
+Item already added to cart
+✔ Supports:
+Logged-in users
+
+Guest users
+
+AJAX JSON requests
+
+🚀 If you want next upgrade
+I can help you build:
+
+🔥 Single cart API (product + combo in one endpoint)
+🔥 Auto increase quantity instead of blocking
+🔥 Cart merge on login
+🔥 Checkout system
+
+Just say 👍
+
+
+
+Pasted code(5).php
+File
+{"success":false,"message":"Database error occurred: SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ''20' OFFSET '0'' at line 19"}
+
+The error:
+
+{
+  "success": false,
+  "message": "Database error occurred: SQLSTATE[42000]: Syntax error or access violation: 1064 ... near ''20' OFFSET '0''"
+}
+means MariaDB is receiving LIMIT and OFFSET as quoted strings:
+
+LIMIT '20' OFFSET '0'
+but MariaDB expects:
+
+LIMIT 20 OFFSET 0
+or
+
+LIMIT 0, 20
+Fix 1 (Recommended)
+Do not bind LIMIT/OFFSET as normal parameters:
+
+❌ Wrong
+
+$sql .= " LIMIT ? OFFSET ?";
+$stmt->execute([$limit, $offset]);
+Use integers directly
+$limit = (int)$limit;
+$offset = (int)$offset;
+
+$sql .= " LIMIT $limit OFFSET $offset";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+Fix 2 (If using named parameters)
+Use bindValue() with PDO::PARAM_INT
+
+$sql .= " LIMIT :limit OFFSET :offset";
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $key => $value) {
+    $stmt->bindValue($key + 1, $value);
+}
+
+$stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+$stmt->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+
+$stmt->execute();
+Common cause
+If your code looks like:
+
+$stmt->execute([
+    ':limit' => $limit,
+    ':offset' => $offset
+]);
+PDO may send:
+
+LIMIT '20' OFFSET '0'
+which causes the MariaDB syntax error.
+
+If you paste the exact query section containing your LIMIT and OFFSET code, I can rewrite that specific block correctly.
+
+
+give me complete correct code 
+
+The error is coming from the query that uses:
+
+LIMIT ? OFFSET ?
+or
+
+LIMIT :limit OFFSET :offset
+with values being treated as strings. To give you the complete correct code, I need the actual API file that contains the pagination query (the one producing the error).
+
+From the error:
+
+... near ''20' OFFSET '0''
+the problematic code is likely something like:
+
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT :limit OFFSET :offset";
+$stmt = $pdo->prepare($sql);
+$stmt->execute([
+    ':limit' => $limit,
+    ':offset' => $offset
+]);
+The correct version is:
+
+$limit = (int)$limit;
+$offset = (int)$offset;
+
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT $limit OFFSET $offset";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+or
+
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT :limit OFFSET :offset";
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $index => $param) {
+    $stmt->bindValue($index + 1, $param);
+}
+
+$stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+$stmt->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+
+$stmt->execute();
+I need the full file
+Please paste the API file that is throwing this error (likely your get_readers_list.php, list.php, or similar pagination endpoint), and I'll return the fully corrected complete code. Right now I only have the error message, not the query that generated it.
+
+
+give me correction 
+
+The correction is to stop binding LIMIT/OFFSET as strings.
+
+Replace this:
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT :limit OFFSET :offset";
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $index => $param) {
+    $stmt->bindValue($index + 1, $param);
+}
+
+$stmt->bindValue(':limit', $limit);
+$stmt->bindValue(':offset', $offset);
+
+$stmt->execute();
+With this:
+$limit = (int)$limit;
+$offset = (int)$offset;
+
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT $limit OFFSET $offset";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+
+$readers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+Or, if you want to keep named parameters:
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT :limit OFFSET :offset";
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $index => $param) {
+    $stmt->bindValue($index + 1, $param);
+}
+
+$stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+$stmt->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
+
+$stmt->execute();
+
+$readers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+Also check for mixed parameters
+If your query contains:
+
+WHERE publisher_id = ?
+LIMIT :limit OFFSET :offset
+some MariaDB/PDO configurations throw:
+
+SQLSTATE[HY093]: Invalid parameter number: mixed named and positional parameters
+In that case use only positional parameters:
+
+$sql = $baseSql . " ORDER BY last_active DESC LIMIT $limit OFFSET $offset";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+This is the safest fix and usually resolves both:
+
+SQLSTATE[42000]: Syntax error near '20' OFFSET '0'
+
+SQLSTATE[HY093]: Invalid parameter number
+
+If you paste the specific query block, I can rewrite the exact code line-for-line.
+
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+<?php
+session_start();
+require_once 'config.php';
+
+header('Content-Type: application/json');
+
+// Check if user is logged in
+if (!isset($_SESSION['user_id'])) {
+    echo json_encode(['success' => false, 'message' => 'Unauthorized access. Please login.']);
+    exit;
+}
+
+$userId = $_SESSION['user_id'];
+$userRole = $_SESSION['user_role'];
+
+// Get pagination and filter parameters
+$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+$limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
+$offset = ($page - 1) * $limit;
+$filter = isset($_GET['filter']) ? $_GET['filter'] : 'all';
+$sort = isset($_GET['sort']) ? $_GET['sort'] : 'newest';
+$search = isset($_GET['search']) ? trim($_GET['search']) : '';
+$type = isset($_GET['type']) ? $_GET['type'] : '';
+$dateFrom = isset($_GET['date_from']) ? $_GET['date_from'] : '';
+$dateTo = isset($_GET['date_to']) ? $_GET['date_to'] : '';
+$newOnly = isset($_GET['new_only']) ? filter_var($_GET['new_only'], FILTER_VALIDATE_BOOLEAN) : false;
+
+$pdo = getDB();
+
+try {
+    // ============================================
+    // BUILD WHERE CLAUSE
+    // ============================================
+    $where = "user_id = ? AND user_role = ?";
+    $params = [$userId, $userRole];
+    
+
+php
+
+Close
